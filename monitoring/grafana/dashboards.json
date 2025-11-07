@@ -1,0 +1,40 @@
+{
+  "dashboard": {
+    "id": null,
+    "title": "Batch Data Processing Monitoring",
+    "panels": [
+      {
+        "type": "graph",
+        "title": "Ingestion Service - Request Rate",
+        "targets": [
+          {
+            "expr": "rate(http_requests_total{job='ingestion_service'}[1m])"
+          }
+        ],
+        "datasource": "Prometheus"
+      },
+      {
+        "type": "graph",
+        "title": "ETL Service - Job Duration",
+        "targets": [
+          {
+            "expr": "process_cpu_seconds_total{job='etl_service'}"
+          }
+        ],
+        "datasource": "Prometheus"
+      },
+      {
+        "type": "graph",
+        "title": "Airflow DAG Runs",
+        "targets": [
+          {
+            "expr": "up{job='airflow'}"
+          }
+        ],
+        "datasource": "Prometheus"
+      }
+    ],
+    "schemaVersion": 27,
+    "version": 1
+  }
+}

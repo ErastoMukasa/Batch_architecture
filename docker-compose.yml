@@ -1,0 +1,96 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: postgres_db
+    restart: always
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: metadata
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+  minio:
+    image: minio/minio
+    container_name: minio
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: password123
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  ingestion:
+    build: ./ingestion_service
+    container_name: ingestion_service
+    restart: on-failure
+    environment:
+      DATABASE_URL: postgresql+psycopg2://user:password@postgres:5432/metadata
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: admin
+      MINIO_SECRET_KEY: password123
+      MINIO_BUCKET: raw-data
+    ports:
+      - "5000:5000"
+    depends_on:
+      - postgres
+      - minio
+
+  etl:
+    build: ./etl_service
+    container_name: etl_service
+    restart: on-failure
+    depends_on:
+      - ingestion
+    environment:
+      DATABASE_URL: postgresql+psycopg2://user:password@postgres:5432/metadata
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: admin
+      MINIO_SECRET_KEY: password123
+      MINIO_BUCKET_RAW: raw-data
+      MINIO_BUCKET_PROCESSED: processed-data
+    ports:
+      - "8000:8000" 
+
+  airflow:
+    build:
+      context: ./airflow
+    container_name: airflow
+    restart: always
+    ports:
+      - "8081:8080"
+    environment:
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+    depends_on:
+      - etl
+    command: airflow standalone
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock  # ✅ allow Airflow to run docker exec
+      - ./airflow/dags:/usr/local/airflow/dags  
+
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  pg_data:
+  minio_data:

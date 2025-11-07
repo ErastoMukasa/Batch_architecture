@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 10s
+
+scrape_configs:
+  - job_name: 'ingestion_service'
+    static_configs:
+      - targets: ['ingestion_service:5000']
+
+  - job_name: 'etl_service'
+    static_configs:
+      - targets: ['etl_service:8000']  # updated to match ETL metrics server
+
+# Optionally, you can monitor Airflow if you add a metrics exporter
+#   - job_name: 'airflow'
+#     static_configs:
+#       - targets: ['airflow:8080']
